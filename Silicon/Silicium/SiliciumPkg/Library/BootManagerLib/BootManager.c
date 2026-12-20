@@ -205,25 +205,21 @@ VOID
 EFIAPI
 PlatformBootManagerUnableToBoot ()
 {
-  EFI_STATUS Status;
+  EFI_STATUS                   Status;
+  EFI_BOOT_MANAGER_LOAD_OPTION LoadOption;
 
   // Execute Secondary Unable To Boot
   DeviceBootManagerUnableToBoot ();
 
-  // Display No Boot OS Logo
-  Status = DisplayBootGraphic (BG_NO_BOOT_OS);
-  if (EFI_ERROR (Status)) {
-    DEBUG ((EFI_D_ERROR, "%a: Failed to Display No Boot OS Logo! Status = %r\n", __FUNCTION__, Status));
-    Print (L"No Operating System Found! Please make sure that an OS is Installed.\n");
+  // Launch Boot Manager Menu instead of shutting down when no bootable OS is present
+  Status = MsBootOptionsLibGetBootManagerMenu (&LoadOption, NULL);
+  if (!EFI_ERROR (Status)) {
+    while (TRUE) {
+      EfiBootManagerBoot (&LoadOption);
+      gBS->Stall (2000000);
+    }
   }
 
-  // Wait 10s
-  gBS->Stall (10000000);
-
-  // Shutdown
-  gRT->ResetSystem (EfiResetShutdown, EFI_SUCCESS, 0, NULL);
-
-  // Do Cpu Dead Loop
   CpuDeadLoop ();
 }
 
