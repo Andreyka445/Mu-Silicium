@@ -313,13 +313,11 @@ MsdcSetMclk (
   CfgReg |= (Mode << 20);
   CfgReg |= (Div << 8);
 
-  // Disable source clock before changing mclk
+  // Disable card clock before changing mclk (keep PERIAO source clock on so MSDC_CFG write latches)
+  CfgReg &= ~(MSDC_CFG_CCKPD);
   MsdcClrBits (Private, MSDC_CFG, MSDC_CFG_CCKPD);
-  SourceClockControl (Private->Index, FALSE);
   // Change configuration
   MsdcWrite (Private, MSDC_CFG, CfgReg);
-  // Enable source clock
-  SourceClockControl (Private->Index, TRUE);
   // Wait until clock will be stable
   UINT32 Retry = 1000;
   do
@@ -681,8 +679,27 @@ MsdcSendCmd (
     RawCmd |= SDC_CMD_STOP_CMD;
   }
 
+  if (!IsDataTransfer && CommandBlk->CommandType == SdMmcCommandTypeAdtc) {
+    if (Packet->InDataBuffer != NULL && Packet->InTransferLength > 0) {
+      RawCmd |= SDC_CMD_SINGLE_BLK;
+      IsDataTransfer = TRUE;
+      IsRead = TRUE;
+      BlkLen = 1;
+    } else if (Packet->OutDataBuffer != NULL && Packet->OutTransferLength > 0) {
+      RawCmd |= SDC_CMD_RW | SDC_CMD_SINGLE_BLK;
+      IsDataTransfer = TRUE;
+      IsRead = FALSE;
+      BlkLen = 1;
+    }
+  }
+
   if (IsDataTransfer) {
-    RawCmd |= BLOCK_SIZE << SDC_CMD_BLK_SIZE_SHIFT;
+    UINT32 CmdBlkSize = BLOCK_SIZE;
+    UINT32 XferLen = IsRead ? Packet->InTransferLength : Packet->OutTransferLength;
+    if (BlkLen == 1 && XferLen > 0 && XferLen < BLOCK_SIZE) {
+      CmdBlkSize = XferLen;
+    }
+    RawCmd |= CmdBlkSize << SDC_CMD_BLK_SIZE_SHIFT;
     MsdcWrite (Private, SDC_BLK_NUM, BlkLen);
   }
 
@@ -1235,7 +1252,7 @@ CardSetBusMode (
     return EFI_DEVICE_ERROR;
   }
 
-  MsdcSetMclk(Private, 50 * 1000 * 1000);
+  MsdcSetMclk(Private, 12 * 1000 * 1000);
 
   return Status;
 }
