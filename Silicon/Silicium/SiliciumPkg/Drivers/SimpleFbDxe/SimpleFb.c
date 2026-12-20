@@ -71,6 +71,30 @@ FrameBufferGopBlt (
   // Draw to Frame Buffer
   Status = FrameBufferBlt (FrameBufferConfiguration, BltBuffer, BltOperation, SourceX, SourceY, DestinationX, DestinationY, Width, Height, Delta);
 
+  // MT6878 display layer uses the top byte as alpha (0xAARRGGBB); force opaque
+  if (!EFI_ERROR (Status) && BltOperation != EfiBltVideoToBltBuffer &&
+      This != NULL && This->Mode != NULL && This->Mode->Info != NULL) {
+    UINT32 Pps  = This->Mode->Info->PixelsPerScanLine;
+    UINT32 MaxW = This->Mode->Info->HorizontalResolution;
+    UINT32 MaxH = This->Mode->Info->VerticalResolution;
+    UINTN  EndX = DestinationX + Width;
+    UINTN  EndY = DestinationY + Height;
+    if (EndX > MaxW) {
+      EndX = MaxW;
+    }
+    if (EndY > MaxH) {
+      EndY = MaxH;
+    }
+    volatile UINT32 *Fb = (volatile UINT32 *)(UINTN)This->Mode->FrameBufferBase;
+    for (UINTN y = DestinationY; y < EndY; y++) {
+      volatile UINT32 *Row = Fb + y * Pps;
+      for (UINTN x = DestinationX; x < EndX; x++) {
+        Row[x] |= 0xFF000000U;
+      }
+    }
+    __asm__ volatile ("dsb sy" ::: "memory");
+  }
+
   // Restore TPL Level
   gBS->RestoreTPL (Tpl);
 
