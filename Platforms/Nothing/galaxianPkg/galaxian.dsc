@@ -53,6 +53,7 @@
   MemoryMapLib|galaxianPkg/Library/MemoryMapLib/MemoryMapLib.inf
   KeypadDeviceLib|galaxianPkg/Library/KeypadDeviceLib/KeypadDeviceLib.inf
   UefiScsiLib|MdePkg/Library/UefiScsiLib/UefiScsiLib.inf
+  MsdcImplLib|galaxianPkg/Library/MsdcImplLib/MsdcImplLib.inf
 
 [Components]
   SiliciumPkg/Drivers/KeypadDeviceDxe/KeypadDeviceDxe.inf
@@ -61,3 +62,5 @@
   MdeModulePkg/Bus/Ufs/UfsPassThruDxe/UfsPassThruDxe.inf
   MdeModulePkg/Bus/Scsi/ScsiBusDxe/ScsiBusDxe.inf
   MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDiskDxe.inf
+  MediaTekPkg/Drivers/MsdcDxe/MsdcDxe.inf
+  MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf

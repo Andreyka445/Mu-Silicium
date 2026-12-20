@@ -192,11 +192,12 @@ MsdcReset (
 {
   UINT32 Reg;
   MsdcSetBits (Private, MSDC_CFG, MSDC_CFG_RST);
+  UINT32 Retry = 1000;
   do
   {
     MsdcRead (Private, MSDC_CFG, &Reg);
     MicroSecondDelay (100);
-  } while (Reg & MSDC_CFG_RST);
+  } while ((Reg & MSDC_CFG_RST) && (--Retry > 0));
 }
 
 VOID
@@ -205,11 +206,12 @@ MsdcClearFifo (
 {
   UINT32 Reg;
   MsdcSetBits (Private, MSDC_FIFOCS, MSDC_FIFOCS_CLR);
+  UINT32 Retry = 1000;
   do
   {
     MsdcRead (Private, MSDC_FIFOCS, &Reg);
     MicroSecondDelay (100);
-  } while (Reg & MSDC_FIFOCS_CLR);
+  } while ((Reg & MSDC_FIFOCS_CLR) && (--Retry > 0));
 }
 
 VOID
@@ -319,11 +321,12 @@ MsdcSetMclk (
   // Enable source clock
   SourceClockControl (Private->Index, TRUE);
   // Wait until clock will be stable
+  UINT32 Retry = 1000;
   do
   {
     MsdcRead (Private, MSDC_CFG, &CfgReg);
     MicroSecondDelay (100);
-  } while (!(CfgReg & MSDC_CFG_CCKSB));
+  } while (!(CfgReg & MSDC_CFG_CCKSB) && (--Retry > 0));
 
   // Reenable clock
   MsdcSetBits (Private, MSDC_CFG, MSDC_CFG_CCKPD);
@@ -390,11 +393,16 @@ MsdcPollInterrupts (
 {
   UINT32 IntStatus;
 
-  while (TRUE) {
+  UINT32 Retry = 10000;
+  while (Retry-- > 0) {
     MsdcRead (Private, MSDC_INT, &IntStatus);
     if (IntStatus & (ExpectedInterrupts)) {
       break;
     }
+    MicroSecondDelay (10);
+  }
+  if (Retry == 0) {
+    return EFI_TIMEOUT;
   }
 
   if (IntStatus & SuccessInterrupts) {
@@ -496,7 +504,8 @@ MsdcPioRead (
 
   MsdcClrBits (Private, MSDC_INTEN, MSDC_INT_DATSTS);
 
-  while (TRUE) {
+  UINT32 Retry = 50000;
+  while (Retry-- > 0) {
     MsdcRead (Private, MSDC_INT, &IntStatus);
 
     if (IntStatus & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR | MSDC_INT_ACMDTMO | MSDC_INT_ACMDCRCERR)) {
@@ -544,7 +553,8 @@ MsdcPioWrite (
 
   MsdcClrBits (Private, MSDC_INTEN, MSDC_INT_DATSTS);
 
-  while (TRUE) {
+  UINT32 Retry = 50000;
+  while (Retry-- > 0) {
     MsdcRead (Private, MSDC_INT, &IntStatus);
 
     if (IntStatus & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR)) {
@@ -676,10 +686,11 @@ MsdcSendCmd (
     MsdcWrite (Private, SDC_BLK_NUM, BlkLen);
   }
 
+  UINT32 BusyRetry = 1000;
   do {
     MsdcCheckBusy (Private, &IsBusy);
     MicroSecondDelay (100);
-  } while (IsBusy);
+  } while (IsBusy && (--BusyRetry > 0));
 
   // Disable interrupts because we use polling way
   MsdcClrBits (Private, MSDC_INTEN, MSDC_INT_CMDSTS);
@@ -1323,6 +1334,7 @@ SdCardIdentification (
   Xpc = TRUE;
   Hcs = TRUE;
 
+  UINT32 OcrRetry = 100;
   do {
     Status = SdCardSendOpCond (PassThru, 0, Ocr, S18r, Xpc, Hcs, &Ocr);
     if (EFI_ERROR (Status)) {
@@ -1330,7 +1342,10 @@ SdCardIdentification (
       return Status;
     }
     MicroSecondDelay(10000);
-  } while ((Ocr & BIT31) == 0);
+  } while (((Ocr & BIT31) == 0) && (--OcrRetry > 0));
+  if ((Ocr & BIT31) == 0) {
+    return EFI_TIMEOUT;
+  }
 
   Status = CardAllSendCid (PassThru);
   if (EFI_ERROR (Status)) {
@@ -1353,7 +1368,6 @@ SdCardIdentification (
 }
 
 CARD_DETECT_ROUTINE CardDetectRoutineTable[] = {
-  EmmcIdentification,
   SdCardIdentification,
   NULL
 };
