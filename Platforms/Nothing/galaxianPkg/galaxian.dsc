@@ -65,3 +65,4 @@
   MediaTekPkg/Drivers/MsdcDxe/MsdcDxe.inf
   MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
   galaxianPkg/Drivers/MtkAcpiDxe/MtkAcpiDxe.inf
+  galaxianPkg/Applications/GalaxianInfo/GalaxianInfo.inf
