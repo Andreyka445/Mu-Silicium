@@ -1,0 +1,43 @@
+## @file
+#  MediaTek MT6878 UFS Host Controller Protocol DXE driver.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = MtkUfsHcDxe
+  FILE_GUID                      = 7C4F8D2E-3B19-4A65-9E02-5F8A1C6D3B44
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = MtkUfsHcDxeInitialize
+
+[Sources]
+  MtkUfsHcDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  ArmSmcLib
+  BaseLib
+  BaseMemoryLib
+  CacheMaintenanceLib
+  DebugLib
+  DevicePathLib
+  IoLib
+  MemoryAllocationLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Protocols]
+  gEdkiiUfsHostControllerProtocolGuid
+  gEdkiiUfsHcPlatformProtocolGuid   ## PRODUCES
+  gEfiDevicePathProtocolGuid            ## PRODUCES
+  gEfiCpuArchProtocolGuid               ## SOMETIMES_CONSUMES
+
+[Depex]
+  gEfiCpuArchProtocolGuid
