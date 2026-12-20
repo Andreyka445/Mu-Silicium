@@ -64,3 +64,4 @@
   MdeModulePkg/Bus/Scsi/ScsiDiskDxe/ScsiDiskDxe.inf
   MediaTekPkg/Drivers/MsdcDxe/MsdcDxe.inf
   MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
+  galaxianPkg/Drivers/MtkAcpiDxe/MtkAcpiDxe.inf

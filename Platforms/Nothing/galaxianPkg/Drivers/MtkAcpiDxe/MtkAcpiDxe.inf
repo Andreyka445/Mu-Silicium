@@ -1,0 +1,32 @@
+##
+#  Minimal ACPI 6.5 table installer for Nothing Phone (3a) Lite (MT6878).
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = MtkAcpiDxe
+  FILE_GUID                      = 6A7C1D52-84F3-4E2B-9A11-3C8E5B2D4710
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = MtkAcpiDxeInitialize
+
+[Sources]
+  MtkAcpiDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiAcpiTableProtocolGuid      ## CONSUMES
+
+[Depex]
+  gEfiAcpiTableProtocolGuid

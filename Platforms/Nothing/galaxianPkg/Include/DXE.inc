@@ -40,4 +40,7 @@
   INF MediaTekPkg/Drivers/MsdcDxe/MsdcDxe.inf
   INF MdeModulePkg/Bus/Sd/SdDxe/SdDxe.inf
 
+  INF MdeModulePkg/Universal/Acpi/AcpiTableDxe/AcpiTableDxe.inf
+  INF galaxianPkg/Drivers/MtkAcpiDxe/MtkAcpiDxe.inf
+
   INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf
