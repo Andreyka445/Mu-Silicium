@@ -5,14 +5,20 @@ EFI_MEMORY_REGION_DESCRIPTOR
 gMemoryDescriptor[] = {
   // Name, Address, Length, HobOption, ResourceType, ResourceAttribute, MemoryType, ArmAttribute
 
-  // DDR Regions (MT6878 / Nothing Phone 3a Lite)
-  {"UEFI FD",            0x50F00000, 0x00200000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
-  {"UEFI Stack",         0x51100000, 0x00040000, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
-  {"DXE Heap",           0x51180000, 0x08000000, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
-  {"Ramoops",            0x5A000000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
-  {"DFD Dump",           0xF9000000, 0x00100000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
-  {"SMMU Prot PGD",      0xF9E00000, 0x04200000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
-  {"Display Reserved",   0xFE0D0000, 0x00A09000, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED},
+  // DDR Regions (MT6878 / Nothing Phone 3a Lite, 8 GB RAM: 0x40000000 - 0x240000000)
+  {"UEFI FD",            0x050F00000ULL, 0x00200000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"UEFI Stack",         0x051100000ULL, 0x00040000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, BsData, WRITE_BACK},
+  {"DXE Heap",           0x051180000ULL, 0x08000000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"Ramoops",            0x05A000000ULL, 0x00100000ULL, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"RAM Low 1",          0x05A200000ULL, 0x15C00000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"RAM Low 2",          0x0A0000000ULL, 0x18000000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"RAM Low 3",          0x0C0000000ULL, 0x10000000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"RAM Low 4",          0x0EE000000ULL, 0x0B000000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"DFD Dump",           0x0F9000000ULL, 0x00100000ULL, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"SMMU Prot PGD",      0x0F9E00000ULL, 0x04200000ULL, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, WRITE_BACK},
+  {"Display Reserved",   0x0FE0D0000ULL, 0x00A09000ULL, AddMem, MEM_RES, SYS_MEM_CAP, Reserv, UNCACHED_UNBUFFERED},
+  {"RAM High 1",         0x100000000ULL, 0x3FE00000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
+  {"RAM High 2",         0x140000000ULL, 0xFDC00000ULL, AddMem, SYS_MEM, SYS_MEM_CAP, Conv,   WRITE_BACK},
 
   // Register Regions
   {"GIC Distributor",    0x0C000000, 0x00040000, AddDev, MMAP_IO, UNCACHEABLE, MmIO,   NS_DEVICE},
