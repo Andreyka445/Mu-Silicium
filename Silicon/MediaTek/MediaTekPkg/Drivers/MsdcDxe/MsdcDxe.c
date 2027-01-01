@@ -430,7 +430,7 @@ MsdcFifoTxBytes (
   UINT32 FifoCs;
 
   MsdcRead (Private, MSDC_FIFOCS, &FifoCs);
-  *TxBytes = FifoCs & (0xff << 16);
+  *TxBytes = (FifoCs >> 16) & 0xff;
 }
 
 VOID
@@ -502,7 +502,8 @@ MsdcPioRead (
 
   MsdcClrBits (Private, MSDC_INTEN, MSDC_INT_DATSTS);
 
-  UINT32 Retry = 50000;
+  BOOLEAN Done = FALSE;
+  UINT32 Retry = 200000;
   while (Retry-- > 0) {
     MsdcRead (Private, MSDC_INT, &IntStatus);
 
@@ -510,20 +511,17 @@ MsdcPioRead (
       return MsdcIntTrackError (Private, MSDC_INT_DATSTS, IntStatus);
     }
 
-    ChunkSize = RemainSize > MSDC_FIFO_SIZE ? MSDC_FIFO_SIZE : RemainSize;
     MsdcFifoRxBytes (Private, &RxBytes);
 
-    if (RemainSize == 0 && RxBytes) {
-      ASSERT (FALSE);
-    }
-
-    if (RxBytes >= ChunkSize) {
+    if (RemainSize > 0 && RxBytes > 0) {
+      ChunkSize = RxBytes < RemainSize ? RxBytes : RemainSize;
+      if (ChunkSize >= 4) {
+        ChunkSize &= ~3U;
+      }
       MsdcFifoRead (Private, ByteBuffer, ChunkSize);
       ByteBuffer += ChunkSize;
       RemainSize -= ChunkSize;
-    }
-
-    if (IntStatus & MSDC_INT_XFER_COMPL) {
+    } else if (IntStatus & MSDC_INT_XFER_COMPL) {
       MsdcWrite (Private, MSDC_INT, IntStatus & MSDC_INT_XFER_COMPL);
 
       if (RemainSize) {
@@ -531,8 +529,15 @@ MsdcPioRead (
         return EFI_ABORTED;
       }
 
+      Done = TRUE;
       break;
+    } else {
+      MicroSecondDelay (1);
     }
+  }
+
+  if (!Done) {
+    return EFI_TIMEOUT;
   }
 
   return EFI_SUCCESS;
@@ -710,13 +715,20 @@ MsdcSendCmd (
   } while (IsBusy && (--BusyRetry > 0));
 
   // Disable interrupts because we use polling way
-  MsdcClrBits (Private, MSDC_INTEN, MSDC_INT_CMDSTS);
+  MsdcClrBits (Private, MSDC_INTEN, MSDC_INT_CMDSTS | MSDC_INT_DATSTS);
+  MsdcClearInterrupts (Private);
+  if (IsDataTransfer) {
+    MsdcClearFifo (Private);
+  }
 
   MsdcWrite (Private, SDC_ARG, CommandBlk->CommandArgument);
   MsdcWrite (Private, SDC_CMD, RawCmd);
 
   Status = MsdcPollInterrupts (Private, MSDC_INT_CMDSTS, MSDC_INT_CMDRDY);
   if (EFI_ERROR(Status)) {
+    MsdcReset (Private);
+    MsdcClearFifo (Private);
+    MsdcClearInterrupts (Private);
     return Status;
   }
 
@@ -738,11 +750,17 @@ MsdcSendCmd (
     if (IsRead) {
       Status = MsdcPioRead (Private, Packet->InDataBuffer, Packet->InTransferLength);
       if (EFI_ERROR(Status)) {
+        MsdcReset (Private);
+        MsdcClearFifo (Private);
+        MsdcClearInterrupts (Private);
         return Status;
       }
     } else {
       Status = MsdcPioWrite (Private, Packet->OutDataBuffer, Packet->OutTransferLength);
       if (EFI_ERROR(Status)) {
+        MsdcReset (Private);
+        MsdcClearFifo (Private);
+        MsdcClearInterrupts (Private);
         return Status;
       }
     }
@@ -756,6 +774,20 @@ VOID MsdcInit (
 {
   InitGpio (Private->Index);
   ClockControl (Private->Index, TRUE);
+
+  // MT6878 NEW_TX / NEW_RX path enable (requires 0->1 transition)
+  if (gPlatformInfo.UseTop) {
+    UINT32 LoopVal;
+    MsdcClrBits (Private, SDC_ADV_CFG0, SDC_NEW_TX_EN);
+    MsdcSetBits (Private, SDC_ADV_CFG0, SDC_NEW_TX_EN);
+    MsdcTopRead (Private, TOP_LOOP_TEST_CTRL, &LoopVal);
+    LoopVal |= (TEST_LOOP_DSCLK_MUX_SEL | TEST_LOOP_LATCH_MUX_SEL);
+    LoopVal &= ~(LOOP_EN_SEL_CLK | TEST_HS400_CMD_LOOP_MUX_SEL);
+    MsdcTopWrite (Private, TOP_LOOP_TEST_CTRL, LoopVal);
+
+    MsdcClrBits (Private, MSDC_NEW_RX_CFG, MSDC_NEW_RX_PATH_SEL);
+    MsdcSetBits (Private, MSDC_NEW_RX_CFG, MSDC_NEW_RX_PATH_SEL);
+  }
 
   // Configure to SD/MMC mode, Clock free running, PIO mode
   MsdcSetBits (Private, MSDC_CFG, MSDC_CFG_MODE | MSDC_CFG_CCKPD | MSDC_CFG_PIO);
@@ -796,6 +828,8 @@ VOID MsdcInit (
 
   if (gPlatformInfo.StopClkFix) {
     MsdcSetBits (Private, MSDC_PATCH_BIT1, BIT8 | BIT9);
+    MsdcClrSetBits (Private, MSDC_PATCH_BIT2, MSDC_PB2_POP_EN_CNT, (8U << 20));
+    MsdcSetBits (Private, MSDC_PATCH_BIT2, MSDC_PB2_SUPPORT_64G);
     MsdcClrBits (Private, SDC_FIFO_CFG, SDC_FIFO_CFG_WRVALIDSEL);
     MsdcClrBits (Private, SDC_FIFO_CFG, SDC_FIFO_CFG_RDVALIDSEL);
   }

@@ -79,6 +79,7 @@
 #define SDC_CSTS_EN     (0x05c)
 #define SDC_DATCRC_STS  (0x060)
 #define SDC_ADV_CFG0    (0x064)
+#define MSDC_NEW_RX_CFG (0x068)
 #define EMMC_CFG0       (0x070)
 #define EMMC_CFG1       (0x074)
 #define EMMC_STS        (0x078)
@@ -106,6 +107,15 @@
 #define TOP_CTRL        (0x0)
 #define TOP_CMD         (0x4)
 #define TOP_PAD_DS_TUNE (0x8)
+#define TOP_LOOP_TEST_CTRL (0x30)
+#define SDC_NEW_TX_EN                (BIT31)
+#define MSDC_NEW_RX_PATH_SEL         (BIT0)
+#define TEST_LOOP_DSCLK_MUX_SEL      (BIT0)
+#define TEST_LOOP_LATCH_MUX_SEL      (BIT1)
+#define LOOP_EN_SEL_CLK              (BIT20)
+#define TEST_HS400_CMD_LOOP_MUX_SEL  (BIT31)
+#define MSDC_PB2_SUPPORT_64G         (BIT1)
+#define MSDC_PB2_POP_EN_CNT          (0xFU << 20)
 
 /* MSDC_CFG */
 #define MSDC_CFG_MODE           (BIT0)
