@@ -1,5 +1,5 @@
 ##
-#  Minimal diagnostic UEFI application for MT6878 (galaxian).
+#  Diagnostic + USB Mass Storage UEFI application for MT6878 (galaxian).
 #  SPDX-License-Identifier: BSD-2-Clause-Patent
 ##
 
@@ -17,10 +17,12 @@
 [Packages]
   MdePkg/MdePkg.dec
   MdeModulePkg/MdeModulePkg.dec
+  SiliciumPkg/SiliciumPkg.dec
 
 [LibraryClasses]
   BaseLib
   BaseMemoryLib
+  IoLib
   MemoryAllocationLib
   UefiApplicationEntryPoint
   UefiBootServicesTableLib
@@ -29,6 +31,7 @@
 [Protocols]
   gEfiBlockIoProtocolGuid
   gEfiSimpleFileSystemProtocolGuid
+  gEfiUsbMsdProtocolGuid
 
 [Guids]
   gEfiAcpi20TableGuid

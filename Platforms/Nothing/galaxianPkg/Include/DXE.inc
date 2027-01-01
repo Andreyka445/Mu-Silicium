@@ -42,5 +42,7 @@
 
   INF MdeModulePkg/Universal/Acpi/AcpiTableDxe/AcpiTableDxe.inf
   INF galaxianPkg/Drivers/MtkAcpiDxe/MtkAcpiDxe.inf
+  INF galaxianPkg/Drivers/MtkUsbFnDxe/MtkUsbFnDxe.inf
+  INF SiliciumPkg/Drivers/UsbMsdDxe/UsbMsdDxe.inf
 
   INF MdeModulePkg/Universal/BdsDxe/BdsDxe.inf

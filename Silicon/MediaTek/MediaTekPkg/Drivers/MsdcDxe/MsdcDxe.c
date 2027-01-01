@@ -504,7 +504,7 @@ MsdcPioRead (
 
   BOOLEAN Done = FALSE;
   UINT32 Retry = 200000;
-  while (Retry-- > 0) {
+  while (Retry > 0) {
     MsdcRead (Private, MSDC_INT, &IntStatus);
 
     if (IntStatus & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR | MSDC_INT_ACMDTMO | MSDC_INT_ACMDCRCERR)) {
@@ -532,6 +532,7 @@ MsdcPioRead (
       Done = TRUE;
       break;
     } else {
+      Retry--;
       MicroSecondDelay (1);
     }
   }

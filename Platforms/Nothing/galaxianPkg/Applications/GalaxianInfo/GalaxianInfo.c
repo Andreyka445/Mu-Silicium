@@ -3,8 +3,10 @@
 #include <IndustryStandard/Acpi65.h>
 #include <Protocol/BlockIo.h>
 #include <Protocol/SimpleFileSystem.h>
+#include <Protocol/EFIUsbMsd.h>
 #include <Library/BaseLib.h>
 #include <Library/BaseMemoryLib.h>
+#include <Library/IoLib.h>
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiApplicationEntryPoint.h>
 #include <Library/UefiBootServicesTableLib.h>
@@ -155,6 +157,105 @@ DumpStorage (
   Print (L"Storage: BlockIo=%u  SimpleFs=%u\r\n", (UINT32)BlkCount, (UINT32)FsCount);
 }
 
+STATIC
+VOID
+RunUsbMassStorage (
+  VOID
+  )
+{
+  EFI_STATUS            Status;
+  EFI_USB_MSD_PROTOCOL *UsbMsd;
+  EFI_HANDLE           *Handles = NULL;
+  UINTN                 Count   = 0;
+  UINTN                 Index;
+  EFI_BLOCK_IO_PROTOCOL *SdBlkIo = NULL;
+  EFI_INPUT_KEY         Key;
+  UINT32                Iter = 0;
+  UINT32                LastConf = 0xFFFFFFFFU;
+
+  Status = gBS->LocateProtocol (&gEfiUsbMsdProtocolGuid, NULL, (VOID **)&UsbMsd);
+  if (EFI_ERROR (Status)) {
+    Print (L"UsbMsd protocol not found: %r\r\n", Status);
+    return;
+  }
+
+  // Find raw microSD BlockIo (512-byte blocks, non-partition, media present)
+  Status = gBS->LocateHandleBuffer (ByProtocol, &gEfiBlockIoProtocolGuid, NULL, &Count, &Handles);
+  if (!EFI_ERROR (Status)) {
+    for (Index = 0; Index < Count; Index++) {
+      EFI_BLOCK_IO_PROTOCOL *BlkIo = NULL;
+      if (!EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiBlockIoProtocolGuid, (VOID **)&BlkIo)) &&
+          BlkIo->Media != NULL &&
+          BlkIo->Media->MediaPresent &&
+          !BlkIo->Media->LogicalPartition &&
+          BlkIo->Media->BlockSize == 512) {
+        SdBlkIo = BlkIo;
+        break;
+      }
+    }
+    FreePool (Handles);
+  }
+
+  if (SdBlkIo == NULL) {
+    Print (L"microSD raw BlockIo not found!\r\n");
+    return;
+  }
+
+  Status = UsbMsd->AssignBlkIoHandle (UsbMsd, SdBlkIo, 0);
+  Print (L"Assign microSD LUN0: %r\r\n", Status);
+  if (EFI_ERROR (Status)) {
+    return;
+  }
+
+  Status = UsbMsd->StartDevice (UsbMsd);
+  Print (L"StartDevice: %r\r\n", Status);
+  if (EFI_ERROR (Status)) {
+    return;
+  }
+
+  Print (
+    L"USB MSD active! STS1=%08x STS2=%08x PWR=%08x\r\n",
+    MmioRead32 (0x11203E10UL),
+    MmioRead32 (0x11203E14UL),
+    MmioRead32 (0x11203404UL)
+    );
+  Print (
+    L"PHY: DTM0=%08x DTM1=%08x U2C=%08x OP=%08x\r\n",
+    MmioRead32 (0x11F40368UL),
+    MmioRead32 (0x11F4036CUL),
+    MmioRead32 (0x11203E50UL),
+    MmioRead32 (0x11203460UL)
+    );
+  Print (L"Connect USB cable to PC. Press [Vol Up] to exit.\r\n");
+
+  while (TRUE) {
+    UsbMsd->EventHandler (UsbMsd);
+
+    if ((Iter++ & 0xFFFFU) == 0) {
+      UINT32 Conf = MmioRead32 (0x11201800UL);
+      if (Conf != LastConf) {
+        LastConf = Conf;
+        Print (
+          L"USB: CONF=%08x EP0=%08x TX1=%08x RX1=%08x\r\n",
+          Conf,
+          MmioRead32 (0x11201100UL),
+          MmioRead32 (0x11201110UL),
+          MmioRead32 (0x11201210UL)
+          );
+      }
+    }
+
+    if (!EFI_ERROR (gST->ConIn->ReadKeyStroke (gST->ConIn, &Key))) {
+      if (Key.ScanCode == SCAN_UP) {
+        break;
+      }
+    }
+  }
+
+  UsbMsd->StopDevice (UsbMsd);
+  Print (L"USB MSD stopped.\r\n");
+}
+
 EFI_STATUS
 EFIAPI
 UefiMain (
@@ -174,9 +275,18 @@ UefiMain (
   DumpMemory ();
   DumpStorage ();
 
-  Print (L"\r\nPress any key (Power/Vol) to return...\r\n");
+  Print (L"\r\n[Vol Down] Start USB Mass Storage (microSD)\r\n");
+  Print (L"[Power/Vol Up] Return to Boot Manager\r\n");
+
   gBS->WaitForEvent (1, &gST->ConIn->WaitForKey, &EventIndex);
   gST->ConIn->ReadKeyStroke (gST->ConIn, &Key);
+
+  if (Key.ScanCode == SCAN_DOWN) {
+    RunUsbMassStorage ();
+    Print (L"\r\nPress any key to return...\r\n");
+    gBS->WaitForEvent (1, &gST->ConIn->WaitForKey, &EventIndex);
+    gST->ConIn->ReadKeyStroke (gST->ConIn, &Key);
+  }
 
   return EFI_SUCCESS;
 }

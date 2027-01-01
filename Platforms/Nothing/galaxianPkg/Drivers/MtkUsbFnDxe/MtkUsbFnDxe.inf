@@ -1,0 +1,35 @@
+##
+#  MediaTek MT6878 SSUSB (mtu3) PIO USB Function Driver.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION                    = 0x0001001A
+  BASE_NAME                      = MtkUsbFnDxe
+  FILE_GUID                      = 6A8F4D21-9E3C-4B7A-8F12-3C5D7E9A1B04
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = MtkUsbFnDxeEntryPoint
+
+[Sources]
+  MtkUsbFnDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+  IoLib
+  MemoryAllocationLib
+  TimerLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+
+[Protocols]
+  gEfiUsbFunctionIoProtocolGuid  ## PRODUCES
+
+[Depex]
+  TRUE
