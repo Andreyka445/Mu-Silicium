@@ -477,7 +477,7 @@ MsdcFifoWrite (
   }
 
   while (RemainSize >= 4) {
-    MmioWrite32 (Private->MsdcMmioReg + MSDC_TXDATA, *ByteBuffer);
+    MmioWrite32 (Private->MsdcMmioReg + MSDC_TXDATA, *(UINT32 *)ByteBuffer);
     ByteBuffer += 4;
     RemainSize -= 4;
   }
@@ -503,7 +503,7 @@ MsdcPioRead (
   MsdcClrBits (Private, MSDC_INTEN, MSDC_INT_DATSTS);
 
   BOOLEAN Done = FALSE;
-  UINT32 Retry = 200000;
+  UINT32 Retry = 500000;
   while (Retry > 0) {
     MsdcRead (Private, MSDC_INT, &IntStatus);
 
@@ -521,6 +521,7 @@ MsdcPioRead (
       MsdcFifoRead (Private, ByteBuffer, ChunkSize);
       ByteBuffer += ChunkSize;
       RemainSize -= ChunkSize;
+      Retry = 500000;
     } else if (IntStatus & MSDC_INT_XFER_COMPL) {
       MsdcWrite (Private, MSDC_INT, IntStatus & MSDC_INT_XFER_COMPL);
 
@@ -557,11 +558,12 @@ MsdcPioWrite (
 
   MsdcClrBits (Private, MSDC_INTEN, MSDC_INT_DATSTS);
 
-  UINT32 Retry = 50000;
-  while (Retry-- > 0) {
+  BOOLEAN Done = FALSE;
+  UINT32 Retry = 500000;
+  while (Retry > 0) {
     MsdcRead (Private, MSDC_INT, &IntStatus);
 
-    if (IntStatus & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR)) {
+    if (IntStatus & (MSDC_INT_DATTMO | MSDC_INT_DATCRCERR | MSDC_INT_ACMDTMO | MSDC_INT_ACMDCRCERR)) {
       return MsdcIntTrackError (Private, MSDC_INT_DATSTS, IntStatus);
     }
 
@@ -573,17 +575,29 @@ MsdcPioWrite (
         return EFI_ABORTED;
       }
 
+      Done = TRUE;
       break;
     }
 
-    ChunkSize = RemainSize > MSDC_FIFO_SIZE ? MSDC_FIFO_SIZE : RemainSize;
-
     MsdcFifoTxBytes (Private, &TxBytes);
-    if (MSDC_FIFO_SIZE - TxBytes >= ChunkSize) {
+    if (RemainSize > 0 && TxBytes < MSDC_FIFO_SIZE) {
+      UINT32 Avail = MSDC_FIFO_SIZE - TxBytes;
+      ChunkSize = Avail < RemainSize ? Avail : RemainSize;
+      if (ChunkSize >= 4) {
+        ChunkSize &= ~3U;
+      }
       MsdcFifoWrite (Private, ByteBuffer, ChunkSize);
       ByteBuffer += ChunkSize;
       RemainSize -= ChunkSize;
+      Retry = 500000;
+    } else {
+      Retry--;
+      MicroSecondDelay (1);
     }
+  }
+
+  if (!Done) {
+    return EFI_TIMEOUT;
   }
 
   return EFI_SUCCESS;
@@ -1240,6 +1254,42 @@ EMMCSwitch (
 }
 
 EFI_STATUS
+SdCardSetBusWidth (
+  EFI_SD_MMC_PASS_THRU_PROTOCOL *PassThru,
+  UINT16                         Rca,
+  UINT8                          BusWidth)
+{
+  EFI_SD_MMC_COMMAND_BLOCK SdMmcCmdBlk;
+  EFI_SD_MMC_STATUS_BLOCK SdMmcStatusBlk;
+  EFI_SD_MMC_PASS_THRU_COMMAND_PACKET Packet;
+  EFI_STATUS Status;
+
+  ZeroMem (&SdMmcCmdBlk, sizeof (SdMmcCmdBlk));
+  ZeroMem (&SdMmcStatusBlk, sizeof (SdMmcStatusBlk));
+  ZeroMem (&Packet, sizeof (Packet));
+
+  Packet.SdMmcCmdBlk    = &SdMmcCmdBlk;
+  Packet.SdMmcStatusBlk = &SdMmcStatusBlk;
+
+  SdMmcCmdBlk.CommandIndex    = SD_APP_CMD;
+  SdMmcCmdBlk.CommandType     = SdMmcCommandTypeAc;
+  SdMmcCmdBlk.ResponseType    = SdMmcResponseTypeR1;
+  SdMmcCmdBlk.CommandArgument = (UINT32)Rca << 16;
+
+  Status = MsdcPassThru (PassThru, 0, &Packet, NULL);
+  if (EFI_ERROR (Status)) {
+    return Status;
+  }
+
+  SdMmcCmdBlk.CommandIndex    = 6; // ACMD6 SET_BUS_WIDTH
+  SdMmcCmdBlk.CommandType     = SdMmcCommandTypeAc;
+  SdMmcCmdBlk.ResponseType    = SdMmcResponseTypeR1;
+  SdMmcCmdBlk.CommandArgument = (BusWidth == 4) ? 2 : 0;
+
+  return MsdcPassThru (PassThru, 0, &Packet, NULL);
+}
+
+EFI_STATUS
 CardSetBusMode (
   MSDC_PRIVATE_DATA *Private,
   UINT16             Rca)
@@ -1260,6 +1310,11 @@ CardSetBusMode (
 
   if (Private->SdInfo.CardType == SdCard)
   {
+    Status = SdCardSetBusWidth (PassThru, Rca, 4);
+    if (!EFI_ERROR (Status)) {
+      MsdcSetBusWidth (Private, 4);
+    }
+
     Status = SdCardSwitch(PassThru, 1, 0xF, 0xF, 0xF, TRUE, SwitchResp);
     if (EFI_ERROR(Status))
     {
@@ -1287,7 +1342,7 @@ CardSetBusMode (
     return EFI_DEVICE_ERROR;
   }
 
-  MsdcSetMclk(Private, 12 * 1000 * 1000);
+  MsdcSetMclk(Private, 24 * 1000 * 1000);
 
   return Status;
 }

@@ -5,6 +5,7 @@
 #include <Library/MemoryMapHelperLib.h>
 #include <Library/BaseMemoryLib.h>
 #include <Library/PcdLib.h>
+#include <Library/IoLib.h>
 
 #include <Configuration/BootDevices.h>
 
@@ -277,6 +278,32 @@ FreeMemoryBuffers ()
   }
 }
 
+STATIC
+VOID
+DisableMtkOvlAlpha (
+  IN EFI_PHYSICAL_ADDRESS  FbBase
+  )
+{
+  UINT32  Fb32 = (UINT32)FbBase;
+
+  if (Fb32 != 0xFE0D0000U) {
+    return;
+  }
+
+  for (UINTN OvlBase = 0x14002000UL; OvlBase <= 0x14005000UL; OvlBase += 0x1000UL) {
+    for (UINTN Layer = 0; Layer < 4; Layer++) {
+      UINT32 Addr = MmioRead32 (OvlBase + 0x0F40UL + Layer * 0x20UL);
+      if (Addr == Fb32) {
+        UINTN  ConReg = OvlBase + 0x0030UL + Layer * 0x20UL;
+        UINT32 ConVal = MmioRead32 (ConReg);
+        // Clear OVL_CON_AEN (BIT8) and set constant alpha = 0xFF (opaque BGRX8888)
+        ConVal = (ConVal & ~((UINT32)(1U << 8) | 0xFFU)) | 0xFFU;
+        MmioWrite32 (ConReg, ConVal);
+      }
+    }
+  }
+}
+
 EFI_STATUS
 EFIAPI
 RegisterFrameBuffer (
@@ -294,6 +321,9 @@ RegisterFrameBuffer (
   if (EFI_ERROR (Status)) {
     return Status;
   }
+
+  // Disable hardware per-pixel alpha blending so OS direct FB writes (alpha=0x00) remain visible
+  DisableMtkOvlAlpha (BaseAddress);
 
   // Allocate Memory
   Status = AllocateGopMemory ();
